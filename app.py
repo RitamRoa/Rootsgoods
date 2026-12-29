@@ -213,17 +213,36 @@ st.markdown(
     .stamp-wait { background: var(--surface); color: var(--ink); }
 
     /* Answer & Scrollable Containers */
-    .answer-box {
-        background: var(--surface);
+    .answer-card-wrap {
+        background: #F6F3EA;
         border: 3px solid var(--ink);
-        box-shadow: 4px 4px 0px var(--ink);
-        padding: 16px 18px;
-        margin-top: 10px;
+        border-left: 8px solid var(--primary);
+        box-shadow: 6px 6px 0px var(--ink);
+        padding: 16px 20px;
+        margin-top: 14px;
         border-radius: 0px;
+    }
+    .answer-label {
+        display: inline-block;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        background: var(--primary);
         color: var(--ink);
-        line-height: 1.6;
+        border: 2px solid var(--ink);
+        padding: 2px 8px;
+        margin-bottom: 10px;
+    }
+    .answer-box {
+        color: var(--ink);
+        font-size: 1.08rem;
+        font-weight: 500;
+        line-height: 1.65;
         max-height: 320px;
         overflow-y: auto;
+        padding-right: 6px;
     }
     .scroll-panel {
         background: var(--bg);
@@ -277,8 +296,11 @@ st.markdown(
         border: 3px solid var(--ink) !important;
         background-color: var(--surface) !important;
         border-radius: 0px !important;
-        padding: 14px 16px !important;
+        padding: 16px 18px !important;
+        margin-bottom: 18px !important;
         box-shadow: 4px 4px 0px var(--ink) !important;
+        position: relative !important;
+        z-index: 1 !important;
     }
 
     /* Chat Input */
@@ -290,6 +312,44 @@ st.markdown(
     }
     [data-testid="stChatInput"] textarea {
         color: var(--ink) !important;
+    }
+
+    /* High-contrast Neubrutalist Slider (Top-K Chunks) */
+    [data-testid="stSlider"] label,
+    [data-testid="stSlider"] p {
+        color: var(--ink) !important;
+        font-weight: 700 !important;
+    }
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div {
+        background-color: #B5AEA0 !important;
+        border: 2px solid var(--ink) !important;
+        height: 8px !important;
+    }
+    [data-testid="stSlider"] [data-baseweb="slider"] > div > div > div {
+        background-color: var(--tertiary) !important;
+    }
+    [data-testid="stSlider"] [role="slider"] {
+        background-color: var(--primary) !important;
+        border: 3px solid var(--ink) !important;
+        box-shadow: 2px 2px 0px var(--ink) !important;
+        width: 18px !important;
+        height: 18px !important;
+    }
+    [data-testid="stSliderThumbValue"] {
+        color: var(--ink) !important;
+        background-color: var(--primary) !important;
+        border: 2px solid var(--ink) !important;
+        padding: 1px 6px !important;
+        font-family: 'JetBrains Mono', monospace !important;
+        font-weight: 700 !important;
+        font-size: 0.78rem !important;
+    }
+    [data-testid="stTickBarMin"],
+    [data-testid="stTickBarMax"] {
+        color: var(--ink) !important;
+        font-family: 'JetBrains Mono', monospace !important;
+        font-weight: 700 !important;
+        font-size: 0.78rem !important;
     }
 
     /* Primary Buttons */
@@ -491,7 +551,13 @@ if not st.session_state.messages and not st.session_state.pending_prompt:
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         if msg["role"] == "assistant":
-            st.markdown(f'<div class="answer-box">{msg["content"]}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="answer-card-wrap">'
+                f'<div class="answer-label">FINAL ANSWER</div>'
+                f'<div class="answer-box">{msg["content"]}</div>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
             if msg.get("latency"):
                 fallback_summary = f"Total Latency: {msg['latency']:.2f}s"
                 summary_text = msg.get("summary_line", fallback_summary)
@@ -615,7 +681,13 @@ if user_query:
                 complete=True,
             )
 
-            st.markdown(f'<div class="answer-box">{final_answer}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="answer-card-wrap">'
+                f'<div class="answer-label">FINAL ANSWER</div>'
+                f'<div class="answer-box">{final_answer}</div>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
             summary_line = (
                 f"Total Pipeline Latency: {total_latency:.2f}s · "
                 f"Agent 1: {lat_1:.2f}s · Agent 2: {lat_2:.2f}s · Agent 3: {lat_3:.2f}s · "

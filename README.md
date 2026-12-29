@@ -52,11 +52,12 @@ pip install -r requirements.txt
 ### 2. Start LM Studio Local Server
 
 1. Open **LM Studio** and load the following models:
-   - **Embeddings:** `text-embedding-nomic-embed-text-v1.5` (Nomic Embed Text v1.5 GGUF Q4_K_S)
+   - **Embeddings:** `text-embedding-nomic-embed-text-v1.5@q4_k_s` (Nomic Embed Text v1.5 GGUF Q4_K_S)
    - **Agent 1:** `llama-3.2-1b-instruct` (Llama 3.2 1B Instruct Q4_K_M)
    - **Agent 2:** `qwen2.5-vl-3b-instruct` (Qwen2.5 VL 3B Instruct Q4_K_M)
    - **Agent 3:** `phi-3.5-mini-instruct` (Phi 3.5 Mini Instruct Q4_0)
 2. Start the **Local Server** on port `1234` (`http://localhost:1234/v1`).
+   - **Recommended for 8–16 GB RAM:** Enable **Just-In-Time (JIT) Model Loading** + **Auto-Unload** (`Max Concurrent Loaded Models: 1` or `2`) and set **Context Length** to `4096` per model to avoid KV-cache allocation errors.
 3. Verify the exact model IDs in LM Studio match `config.py` (or override them via environment variables).
 
 > **Swapping to Ollama:**  
@@ -68,7 +69,7 @@ pip install -r requirements.txt
 
 ### 1. Ingest documents into ChromaDB
 
-Place `.pdf`, `.txt`, or `.md` files inside `./data` (a sample handbook is already included at `data/sample_doc.md`), then run:
+Place `.pdf`, `.txt`, or `.md` files inside `./data` (includes `sample_doc.md`, `farmgrade_product.pdf`, `rootsgoods_blog.pdf`, and `rootsgoods_about.pdf`), then run:
 
 ```bash
 python ingest.py

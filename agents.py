@@ -1,5 +1,6 @@
 """Three-agent RAG pipeline: Retrieval -> Reasoning -> Final Response."""
 
+import re
 from typing import Any
 
 from config import (
@@ -69,6 +70,21 @@ def retrieval_agent(user_query: str, collection: Any, top_k: int = 4) -> dict[st
     }
 
 
+def _clean_citations(text: str) -> str:
+    """Normalize citations to '[filename]' and truncate any quantized-model repetition loops."""
+    text = re.sub(r"\[Source:\s*([^|\]]+?)\s*\|\s*Chunk\s*\d+\s*\]", r"[\1]", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*\|\s*Chunk\s*\d+", "", text, flags=re.IGNORECASE)
+
+    # Guard against quantized model degeneration (e.g. 'worksh0000000000...')
+    match = re.search(r"(.)\1{11,}", text)
+    if match:
+        prefix = text[: match.start()].rstrip()
+        last_period = max(prefix.rfind("."), prefix.rfind("!"), prefix.rfind("?"))
+        text = prefix[: last_period + 1] if last_period > 20 else prefix
+
+    return text.strip()
+
+
 def reasoning_agent(user_query: str, chunks: list[dict[str, Any]]) -> str:
     """Agent 2: Grade chunk relevance and extract structured, cited facts."""
     if not chunks:
@@ -88,7 +104,8 @@ def reasoning_agent(user_query: str, chunks: list[dict[str, Any]]) -> str:
     response = client.chat.completions.create(
         model=REASONER_MODEL,
         temperature=0.1,
-        max_tokens=500,
+        frequency_penalty=0.3,
+        max_tokens=450,
         messages=[
             {
                 "role": "system",
@@ -99,8 +116,10 @@ def reasoning_agent(user_query: str, chunks: list[dict[str, Any]]) -> str:
                     "Rules:\n"
                     "- If the user's input is just a greeting (e.g. 'hey', 'hi', 'hello'), small talk, "
                     "or unrelated to the chunks, you MUST output SUFFICIENT: NO.\n"
-                    "- In KEY FACTS, cite the exact filename from [Source: <filename> | ...] "
-                    "(for example: [sample_doc.md]), never a section title.\n\n"
+                    "- In KEY FACTS, write 3-5 descriptive bullet points capturing all relevant details "
+                    "(what the feature/product is, how it works, numbers, languages, and context) and "
+                    "cite ONLY the exact filename like [sample_doc.md] or [rootsgoods_blog.pdf].\n"
+                    "- Never put '| Chunk' or section titles in citations.\n\n"
                     "You MUST reply using this exact format and nothing else:\n"
                     "SUFFICIENT: YES or NO\n"
                     "KEY FACTS:\n"
@@ -116,28 +135,34 @@ def reasoning_agent(user_query: str, chunks: list[dict[str, Any]]) -> str:
             },
         ],
     )
-    return (response.choices[0].message.content or "").strip()
+    raw = (response.choices[0].message.content or "").strip()
+    return _clean_citations(raw)
 
 
 def response_agent(user_query: str, reasoning_output: str) -> str:
     """Agent 3: Generate a grounded final answer strictly from Agent 2's verified reasoning."""
     response = client.chat.completions.create(
         model=RESPONDER_MODEL,
-        temperature=0.2,
-        max_tokens=600,
+        temperature=0.1,
+        frequency_penalty=0.4,
+        presence_penalty=0.2,
+        max_tokens=380,
         messages=[
             {
                 "role": "system",
                 "content": (
-                    "You are a technical response writer. Write a clear, concise, grounded answer "
-                    "to the user's question using ONLY the verified reasoning below.\n"
-                    "- If the user just sent a greeting (e.g. 'hey', 'hi', 'hello') or small talk, "
-                    "reply with a brief, friendly greeting and invite them to ask a question about "
-                    "the indexed documents—do NOT dump document summaries.\n"
-                    "- If SUFFICIENT is NO (and it is not a greeting), clearly state that the indexed "
+                    "You are a knowledgeable, clear technical assistant. Write a descriptive, "
+                    "well-structured answer strictly from the verified reasoning below.\n"
+                    "- If the user only sent a greeting (e.g. 'hey', 'hi', 'hello'), reply with a "
+                    "one-line greeting inviting a question about the RootsGoods documents.\n"
+                    "- If SUFFICIENT is NO (and it is not a greeting), state clearly that the indexed "
                     "documents do not contain enough information to answer the question.\n"
-                    "- Include inline filename citations like [sample_doc.md] from KEY FACTS where applicable.\n"
-                    "- Never guess or hallucinate."
+                    "- Otherwise, provide a complete, descriptive explanation (a clear summary sentence "
+                    "followed by helpful details or bullet points when appropriate) covering what the "
+                    "product/feature does and all relevant specifics—never give a bare 3-word list.\n"
+                    "- Cite sources inline as plain bracketed filenames like [rootsgoods_blog.pdf] or "
+                    "[sample_doc.md]. Never use markdown links like [here](...), never mention 'Chunk', "
+                    "and never add meta-notes like '(Note: ...)' or 'Feel free to ask...'."
                 ),
             },
             {
@@ -149,4 +174,5 @@ def response_agent(user_query: str, reasoning_output: str) -> str:
             },
         ],
     )
-    return (response.choices[0].message.content or "").strip()
+    raw = (response.choices[0].message.content or "").strip()
+    return _clean_citations(raw)
