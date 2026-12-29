@@ -22,8 +22,9 @@ def retrieval_agent(user_query: str, collection: Any, top_k: int = 4) -> dict[st
                 "role": "system",
                 "content": (
                     "You are a search query optimizer. Rewrite the user's question into a concise, "
-                    "keyword-rich semantic search query. Output ONLY the rewritten query with no "
-                    "quotes, labels, or explanation."
+                    "keyword-rich semantic search query. Preserve the user's exact topic and intent—do "
+                    "not invent topics if the input is just a greeting or vague. Output ONLY the "
+                    "rewritten query with no quotes, labels, or explanation."
                 ),
             },
             {"role": "user", "content": user_query},
@@ -92,12 +93,18 @@ def reasoning_agent(user_query: str, chunks: list[dict[str, Any]]) -> str:
             {
                 "role": "system",
                 "content": (
-                    "You are a strict evidence-grading agent. Evaluate whether the provided "
-                    "context chunks contain enough information to answer the user's question.\n\n"
+                    "You are a strict evidence-grading agent. Evaluate whether the user's input is a "
+                    "real question about the documents AND whether the provided context chunks directly "
+                    "answer that specific question.\n\n"
+                    "Rules:\n"
+                    "- If the user's input is just a greeting (e.g. 'hey', 'hi', 'hello'), small talk, "
+                    "or unrelated to the chunks, you MUST output SUFFICIENT: NO.\n"
+                    "- In KEY FACTS, cite the exact filename from [Source: <filename> | ...] "
+                    "(for example: [sample_doc.md]), never a section title.\n\n"
                     "You MUST reply using this exact format and nothing else:\n"
                     "SUFFICIENT: YES or NO\n"
                     "KEY FACTS:\n"
-                    "- <fact> [<source filename>]\n"
+                    "- <fact> [<exact filename>]\n"
                     "REASONING:\n"
                     "<brief 2-3 sentence synthesis>\n\n"
                     "Do not invent facts outside the provided chunks."
@@ -124,9 +131,13 @@ def response_agent(user_query: str, reasoning_output: str) -> str:
                 "content": (
                     "You are a technical response writer. Write a clear, concise, grounded answer "
                     "to the user's question using ONLY the verified reasoning below.\n"
-                    "- Include inline source citations like [source] where applicable.\n"
-                    "- If SUFFICIENT is NO, clearly state that the indexed documents do not contain "
-                    "enough information to answer the question. Never guess or hallucinate."
+                    "- If the user just sent a greeting (e.g. 'hey', 'hi', 'hello') or small talk, "
+                    "reply with a brief, friendly greeting and invite them to ask a question about "
+                    "the indexed documents—do NOT dump document summaries.\n"
+                    "- If SUFFICIENT is NO (and it is not a greeting), clearly state that the indexed "
+                    "documents do not contain enough information to answer the question.\n"
+                    "- Include inline filename citations like [sample_doc.md] from KEY FACTS where applicable.\n"
+                    "- Never guess or hallucinate."
                 ),
             },
             {
